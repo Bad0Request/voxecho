@@ -14,3 +14,10 @@ venv/
 # редакторы/ОС
 .DS_Store
 *.swp
+.vscode/
+.idea/
+
+# секреты/логи (на случай, если появятся)
+.env
+.env.local
+*.log

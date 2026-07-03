@@ -64,6 +64,22 @@ struct Shared {
     ctrl_tx: Mutex<Sender<CtrlMsg>>,
 }
 
+/// Задача STT для текущей записи: обычная диктовка или перевод на английский.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SttTask {
+    Transcribe,
+    Translate,
+}
+
+impl SttTask {
+    fn as_str(self) -> &'static str {
+        match self {
+            SttTask::Transcribe => "transcribe",
+            SttTask::Translate => "translate",
+        }
+    }
+}
+
 /// Сообщения контроллера: команды хоткея, события аудио, результат STT.
 enum CtrlMsg {
     Cmd(socket::Command),
@@ -81,21 +97,25 @@ fn get_config(shared: State<'_, Arc<Shared>>) -> config::Config {
 #[tauri::command]
 fn set_config(shared: State<'_, Arc<Shared>>, new_config: config::Config) -> Result<(), String> {
     config::save(&new_config).map_err(|e| e.to_string())?;
-    let (stt_changed, binding_changed) = {
+    let (stt_changed, bindings_changed) = {
         let mut cfg = shared.config.write().unwrap();
         let stt = cfg.stt != new_config.stt;
-        let binding = cfg.hotkey.binding != new_config.hotkey.binding;
+        let bindings = cfg.hotkey.binding != new_config.hotkey.binding
+            || cfg.hotkey.binding_translate != new_config.hotkey.binding_translate;
         *cfg = new_config.clone();
-        (stt, binding)
+        (stt, bindings)
     };
     if stt_changed {
         // модель/устройство поменялись — sidecar перезапустится с новыми env
         shared.sidecar.update_config(new_config.stt);
     }
-    if binding_changed && hotkey::should_autoregister() {
-        // хоткей поменялся — сразу перепрописываем в GNOME
-        match hotkey::apply_gnome_hotkey(&new_config.hotkey.binding) {
-            Ok(msg) => eprintln!("[hotkey] обновлён: {msg}"),
+    if bindings_changed && hotkey::should_autoregister() {
+        // хоткеи поменялись — сразу перепрописываем в GNOME
+        match hotkey::apply_gnome_hotkeys(
+            &new_config.hotkey.binding,
+            &new_config.hotkey.binding_translate,
+        ) {
+            Ok(msg) => eprintln!("[hotkey] обновлены: {msg}"),
             Err(e) => eprintln!("[hotkey] не удалось применить: {e:#}"),
         }
     }
@@ -138,6 +158,16 @@ fn trigger_toggle(shared: State<'_, Arc<Shared>>) {
         .send(CtrlMsg::Cmd(socket::Command::Toggle));
 }
 
+/// Старт записи с переводом на английский — тот же путь, что voxctl toggle-translate.
+#[tauri::command]
+fn trigger_toggle_translate(shared: State<'_, Arc<Shared>>) {
+    let _ = shared
+        .ctrl_tx
+        .lock()
+        .unwrap()
+        .send(CtrlMsg::Cmd(socket::Command::ToggleTranslate));
+}
+
 #[tauri::command]
 fn open_settings(app: AppHandle) {
     if let Some(w) = app.get_webview_window("settings") {
@@ -146,11 +176,14 @@ fn open_settings(app: AppHandle) {
     }
 }
 
-/// Применить глобальный хоткей из конфига (GNOME — через gsettings).
+/// Применить глобальные хоткеи из конфига (GNOME — через gsettings).
 #[tauri::command]
 fn apply_hotkey(shared: State<'_, Arc<Shared>>) -> Result<String, String> {
-    let binding = shared.config.read().unwrap().hotkey.binding.clone();
-    hotkey::apply_gnome_hotkey(&binding).map_err(|e| e.to_string())
+    let (binding, binding_translate) = {
+        let cfg = shared.config.read().unwrap();
+        (cfg.hotkey.binding.clone(), cfg.hotkey.binding_translate.clone())
+    };
+    hotkey::apply_gnome_hotkeys(&binding, &binding_translate).map_err(|e| e.to_string())
 }
 
 // ---------------------------------------------------------------- overlay helpers
@@ -206,6 +239,8 @@ fn set_tray_recording(app: &AppHandle, recording: bool) {
 fn controller_loop(app: AppHandle, shared: Arc<Shared>, rx: Receiver<CtrlMsg>, tx: Sender<CtrlMsg>) {
     let mut recording: Option<audio::RecordingSession> = None;
     let mut processing = false;
+    // задача текущей записи; задаётся при старте (toggle vs toggle-translate)
+    let mut task = SttTask::Transcribe;
 
     let start_recording = |app: &AppHandle, shared: &Shared, tx: &Sender<CtrlMsg>| -> audio::RecordingSession {
         let mode = shared.config.read().unwrap().hotkey.mode.clone();
@@ -236,11 +271,22 @@ fn controller_loop(app: AppHandle, shared: Arc<Shared>, rx: Receiver<CtrlMsg>, t
                     if let Some(session) = &recording {
                         session.stop(); // Finished придёт из аудио-потока
                     } else if !processing {
+                        task = SttTask::Transcribe;
+                        recording = Some(start_recording(&app, &shared, &tx));
+                    }
+                }
+                socket::Command::ToggleTranslate => {
+                    // повторное нажатие любого из двух хоткеев останавливает запись
+                    if let Some(session) = &recording {
+                        session.stop();
+                    } else if !processing {
+                        task = SttTask::Translate;
                         recording = Some(start_recording(&app, &shared, &tx));
                     }
                 }
                 socket::Command::PushStart => {
                     if recording.is_none() && !processing {
+                        task = SttTask::Transcribe;
                         recording = Some(start_recording(&app, &shared, &tx));
                     }
                 }
@@ -283,9 +329,10 @@ fn controller_loop(app: AppHandle, shared: Arc<Shared>, rx: Receiver<CtrlMsg>, t
                     let _ = app.emit_to("overlay", "processing", ());
                     // транскрибация блокирующая — уносим в отдельный поток
                     let lang = shared.config.read().unwrap().stt.language.clone();
+                    let task_str = task.as_str();
                     let tx2 = tx.clone();
                     std::thread::spawn(move || {
-                        let result = sidecar::transcribe(&pcm, &lang);
+                        let result = sidecar::transcribe(&pcm, &lang, task_str);
                         let _ = tx2.send(CtrlMsg::Transcribed(result));
                     });
                 }
@@ -352,13 +399,13 @@ fn schedule_hide(app: &AppHandle, delay_ms: u64) {
 // ---------------------------------------------------------------- main
 
 fn main() {
-    // Режим тонкого клиента: `voxecho-core --toggle` (а также --push-start/
-    // --push-stop/--show) шлёт команду работающему экземпляру и выходит.
+    // Режим тонкого клиента: `voxecho-core --toggle` (а также --toggle-translate/
+    // --push-start/--push-stop/--show) шлёт команду работающему экземпляру и выходит.
     // Используется глобальным хоткеем GNOME как самодостаточная замена voxctl:
     // путь к этому бинарнику гарантированно существует.
     if let Some(arg) = std::env::args().nth(1) {
         let cmd = arg.trim_start_matches("--");
-        if ["toggle", "push-start", "push-stop", "show"].contains(&cmd) {
+        if ["toggle", "toggle-translate", "push-start", "push-stop", "show"].contains(&cmd) {
             use std::io::Write;
             match std::os::unix::net::UnixStream::connect(config::command_socket_path()) {
                 Ok(mut s) => {
@@ -404,6 +451,7 @@ fn main() {
             copy_text,
             get_socket_paths,
             trigger_toggle,
+            trigger_toggle_translate,
             open_settings,
             apply_hotkey
         ])
@@ -447,10 +495,15 @@ fn main() {
             // Регистрация идёт через сокет-listener, поэтому хоткей работает,
             // когда окно свёрнуто/скрыто и даже когда все окна закрыты в трей.
             if hotkey::should_autoregister() {
-                let binding = shared.config.read().unwrap().hotkey.binding.clone();
-                std::thread::spawn(move || match hotkey::apply_gnome_hotkey(&binding) {
-                    Ok(msg) => eprintln!("[hotkey] зарегистрирован: {msg}"),
-                    Err(e) => eprintln!("[hotkey] не удалось применить ({e:#}) — настройте вручную, README §6"),
+                let (binding, binding_translate) = {
+                    let cfg = shared.config.read().unwrap();
+                    (cfg.hotkey.binding.clone(), cfg.hotkey.binding_translate.clone())
+                };
+                std::thread::spawn(move || {
+                    match hotkey::apply_gnome_hotkeys(&binding, &binding_translate) {
+                        Ok(msg) => eprintln!("[hotkey] зарегистрированы: {msg}"),
+                        Err(e) => eprintln!("[hotkey] не удалось применить ({e:#}) — настройте вручную, README §6"),
+                    }
                 });
             } else {
                 eprintln!("[hotkey] не GNOME: бинд хоткея делается в композиторе (README §6)");

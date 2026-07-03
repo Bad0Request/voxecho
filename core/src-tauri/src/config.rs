@@ -32,6 +32,8 @@ pub struct HotkeyConfig {
     /// Глобальный хоткей в формате GNOME: "<Alt>r", "<Super><Shift>v"…
     /// В GNOME применяется автоматически; в других композиторах — README §6.
     pub binding: String,
+    /// Хоткей «распознай и переведи на английский» (whisper task=translate).
+    pub binding_translate: String,
 }
 
 impl Default for HotkeyConfig {
@@ -39,6 +41,7 @@ impl Default for HotkeyConfig {
         Self {
             mode: "toggle".into(),
             binding: "<Alt>r".into(),
+            binding_translate: "<Alt><Shift>r".into(),
         }
     }
 }

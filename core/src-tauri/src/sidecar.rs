@@ -138,8 +138,10 @@ fn spawn_sidecar(stt: &SttConfig) -> anyhow::Result<Child> {
 }
 
 /// Синхронная транскрибация: отправляет PCM (16kHz mono i16) в sidecar.
+/// `task`: "transcribe" — текст на языке речи; "translate" — перевод на английский
+/// (встроенная задача whisper, отдельная модель не нужна).
 /// Модель может ещё загружаться после старта/перезапуска — подключение с ретраями.
-pub fn transcribe(audio: &[i16], lang: &str) -> anyhow::Result<String> {
+pub fn transcribe(audio: &[i16], lang: &str, task: &str) -> anyhow::Result<String> {
     let sock_path = config::stt_socket_path();
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut stream = loop {
@@ -165,7 +167,7 @@ pub fn transcribe(audio: &[i16], lang: &str) -> anyhow::Result<String> {
     } else {
         serde_json::Value::String(lang.to_string())
     };
-    let req = serde_json::json!({ "cmd": "transcribe", "audio_b64": b64, "lang": lang_value });
+    let req = serde_json::json!({ "cmd": "transcribe", "audio_b64": b64, "lang": lang_value, "task": task });
     stream.write_all(req.to_string().as_bytes())?;
     stream.write_all(b"\n")?;
 

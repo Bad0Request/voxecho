@@ -42,8 +42,12 @@
     </select>
     <div class="hint">Push-to-talk требует биндов на press/release: voxctl push-start / push-stop (см. README)</div>
 
-    <label for="binding">Глобальный хоткей</label>
+    <label for="binding">Глобальный хоткей (диктовка)</label>
     <input type="text" id="binding" placeholder="<Alt>r">
+
+    <label for="binding-translate">Хоткей перевода на английский</label>
+    <input type="text" id="binding-translate" placeholder="<Alt><Shift>r">
+    <div class="hint">Говорите на любом языке — вставится английский текст (встроенный перевод Whisper). Консольный аналог: voxctl toggle-translate</div>
     <div class="hint">Формат: &lt;Alt&gt;r, &lt;Super&gt;&lt;Shift&gt;v, &lt;Ctrl&gt;&lt;Alt&gt;space… В GNOME применяется автоматически при сохранении; в Hyprland/Sway биндится в конфиге композитора (README §6)</div>
     <button class="secondary" id="apply-hotkey">Применить хоткей сейчас</button>
     <div class="hint" id="hotkey-note"></div>
@@ -75,6 +79,7 @@
       device: document.getElementById("device"),
       hotkey: document.getElementById("hotkey-mode"),
       binding: document.getElementById("binding"),
+      bindingTranslate: document.getElementById("binding-translate"),
       injection: document.getElementById("injection-mode"),
       accent: document.getElementById("accent"),
     };
@@ -86,6 +91,7 @@
       els.device.value = cfg.stt.device;
       els.hotkey.value = cfg.hotkey.mode;
       els.binding.value = cfg.hotkey.binding;
+      els.bindingTranslate.value = cfg.hotkey.binding_translate;
       els.injection.value = cfg.injection.mode;
       els.accent.value = cfg.ui.accent_color;
       const socks = await invoke("get_socket_paths");
@@ -106,6 +112,7 @@
             hotkey: {
               mode: els.hotkey.value,
               binding: els.binding.value.trim() || "<Alt>r",
+              binding_translate: els.bindingTranslate.value.trim() || "<Alt><Shift>r",
             },
             injection: { mode: els.injection.value },
             ui: { accent_color: els.accent.value || "#7C5CFF" },

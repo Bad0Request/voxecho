@@ -46,11 +46,12 @@ def load_model() -> WhisperModel:
 MODEL = load_model()  # загружается ОДИН раз при старте процесса
 
 
-def transcribe(audio_bytes: bytes, lang: str | None) -> str:
+def transcribe(audio_bytes: bytes, lang: str | None, task: str = "transcribe") -> str:
     audio = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32) / 32768.0
     segments, _ = MODEL.transcribe(
         audio,
-        language=lang,
+        language=lang,        # для task=translate это язык ИСХОДНОЙ речи (или None=авто)
+        task=task,            # "transcribe" | "translate" (перевод на английский, встроен в whisper)
         beam_size=1,          # скорость важнее на диктовке
         vad_filter=True,      # второй VAD-проход режет остаточную тишину
     )
@@ -73,8 +74,11 @@ def handle_connection(conn: socket.socket) -> None:
             lang = req.get("lang")
             if lang in (None, "", "auto"):
                 lang = None  # None -> автоопределение языка whisper-ом
-            text = transcribe(base64.b64decode(req["audio_b64"]), lang)
-            log(f"распознано {len(text)} символов")
+            task = req.get("task") or "transcribe"
+            if task not in ("transcribe", "translate"):
+                task = "transcribe"
+            text = transcribe(base64.b64decode(req["audio_b64"]), lang, task)
+            log(f"{task}: {len(text)} символов")
             resp = {"text": text}
     except Exception as e:  # noqa: BLE001 — sidecar не должен умирать от кривого запроса
         log(f"ошибка обработки запроса: {e}")

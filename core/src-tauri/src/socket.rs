@@ -9,6 +9,9 @@ use tokio::net::UnixListener;
 pub enum Command {
     #[serde(rename = "toggle")]
     Toggle,
+    /// Как toggle, но результат переводится на английский (whisper task=translate)
+    #[serde(rename = "toggle-translate")]
+    ToggleTranslate,
     #[serde(rename = "push-start")]
     PushStart,
     #[serde(rename = "push-stop")]

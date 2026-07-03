@@ -13,7 +13,31 @@
                                               └─ wl-copy + ydotool (Ctrl+V)
 ```
 
+> English version of this README: [README.en.md](README.en.md)
+
 ---
+
+## 0. Быстрая установка на новой машине (Manjaro/Arch)
+
+```bash
+git clone <url-вашего-репозитория> voxecho
+cd voxecho
+./scripts/setup.sh
+```
+
+`setup.sh` делает всё разделы 1–5 одной командой: ставит пакеты, настраивает
+ydotool (udev, группа, демон), создаёт python-venv, собирает, устанавливает
+с ярлыком и готовит systemd-сервис. Скрипт идемпотентен — безопасно
+запускать повторно. После первого запуска **перелогиньтесь** (группа `input`),
+модель whisper скачается при первом распознавании.
+
+Обновление до свежей версии из репозитория:
+
+```bash
+./scripts/update.sh   # git pull → пересборка → переустановка → перезапуск
+```
+
+Разделы 1–5 ниже — то же самое по шагам, если нужен ручной контроль.
 
 ## 1. Системные зависимости
 
@@ -133,9 +157,20 @@ systemctl --user enable --now voxecho.service
 ## 6. Глобальный хоткей
 
 **GNOME: ничего делать не нужно.** При запуске voxecho сам прописывает
-хоткей из конфига (по умолчанию `<Alt>r`) через gsettings. Сменить
-комбинацию можно в окне «Настройки» (поле «Глобальный хоткей», формат
-`<Alt>r`, `<Super><Shift>v`) — применяется сразу при сохранении.
+**оба** хоткея из конфига через gsettings: `<Alt>r` — диктовка,
+`<Alt><Shift>r` — «распознай и переведи на английский». Сменить комбинации
+можно в окне «Настройки» — применяются сразу при сохранении.
+
+Команды для биндов (композитор или терминал):
+
+| Команда | Действие |
+|---|---|
+| `voxctl toggle` | старт/стоп диктовки |
+| `voxctl toggle-translate` | старт/стоп записи с переводом на английский |
+| `voxctl push-start` / `voxctl push-stop` | push-to-talk (press/release) |
+| `voxctl show` | показать главное окно |
+
+Аналог без voxctl: `voxecho-core --toggle`, `voxecho-core --toggle-translate` и т.д.
 
 На других композиторах приложения не могут перехватывать глобальные
 хоткеи (ограничение Wayland) — хоткей биндится средствами композитора
@@ -144,8 +179,9 @@ systemctl --user enable --now voxecho.service
 ### Hyprland (`~/.config/hypr/hyprland.conf`)
 
 ```
-# toggle-режим (Alt+R)
+# toggle-режим (Alt+R) и перевод на английский (Alt+Shift+R)
 bind = ALT, R, exec, voxctl toggle
+bind = ALT SHIFT, R, exec, voxctl toggle-translate
 
 # push-to-talk: press -> старт, release -> стоп
 bind  = ALT, T, exec, voxctl push-start
@@ -201,8 +237,9 @@ device = "auto"        # cpu | cuda | auto
 language = "ru"        # "auto" для автоопределения
 
 [hotkey]
-mode = "toggle"        # toggle | push_to_talk
-binding = "<Alt>r"     # глобальный хоткей; в GNOME применяется автоматически
+mode = "toggle"                    # toggle | push_to_talk
+binding = "<Alt>r"                 # диктовка; в GNOME применяется автоматически
+binding_translate = "<Alt><Shift>r" # распознать и перевести на английский
 
 [injection]
 mode = "auto"          # auto (буфер + ydotool paste) | clipboard_only
@@ -224,6 +261,10 @@ accent_color = "#7C5CFF"
   глобально (в любом приложении) — после бинда в композиторе (раздел 6,
   для GNOME — готовый скрипт).
 - **Toggle**: тап хоткея — запись; повторный тап **или тишина 1.5с** — стоп.
+- **Перевод (Alt+Shift+R / `voxctl toggle-translate`)**: то же самое, но
+  результат — английский текст независимо от языка речи (встроенная задача
+  `translate` в Whisper, отдельная модель не нужна). Повторное нажатие
+  любого из двух хоткеев останавливает запись.
 - **Push-to-talk**: запись, пока хоткей зажат.
 - Максимум 60с на одну запись (защита от зависшего хоткея).
 - После распознавания текст вставляется в поле, где стоял курсор

@@ -7,7 +7,7 @@ use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::process::exit;
 
-const ALLOWED: &[&str] = &["toggle", "push-start", "push-stop", "show"];
+const ALLOWED: &[&str] = &["toggle", "toggle-translate", "push-start", "push-stop", "show"];
 
 fn socket_path() -> String {
     // Тот же путь, что использует voxecho-core (config::command_socket_path):
@@ -23,7 +23,7 @@ fn main() {
     let cmd = std::env::args().nth(1).unwrap_or_else(|| "toggle".into());
     if !ALLOWED.contains(&cmd.as_str()) {
         eprintln!("voxctl: неизвестная команда '{cmd}'");
-        eprintln!("использование: voxctl [toggle|push-start|push-stop|show]");
+        eprintln!("использование: voxctl [toggle|toggle-translate|push-start|push-stop|show]");
         exit(2);
     }
     match UnixStream::connect(socket_path()) {

@@ -16,7 +16,10 @@
 
   <div class="main-layout">
     <div class="record-panel">
-      <button id="record-btn" title="Начать / остановить запись (Alt+R)">🎙</button>
+      <div class="record-buttons">
+        <button id="record-btn" title="Начать / остановить запись (Alt+R)">🎙</button>
+        <button id="record-translate-btn" title="Распознать и перевести на английский (Alt+Shift+R)">EN</button>
+      </div>
       <div id="record-state">Готов · кнопка или Alt+R</div>
     </div>
 
@@ -43,10 +46,14 @@
     const stateLabel = document.getElementById("record-state");
 
     btn.addEventListener("click", () => invoke("trigger_toggle"));
+    document
+      .getElementById("record-translate-btn")
+      .addEventListener("click", () => invoke("trigger_toggle_translate"));
 
-    // Хоткей из конфига работает и внутри окна (когда оно в фокусе).
-    // Глобально по всей системе его прописывает Rust-ядро (GNOME) или композитор.
+    // Хоткеи из конфига работают и внутри окна (когда оно в фокусе).
+    // Глобально по всей системе их прописывает Rust-ядро (GNOME) или композитор.
     let hk = { alt: true, ctrl: false, shift: false, meta: false, key: "r" };
+    let hkT = { alt: true, ctrl: false, shift: true, meta: false, key: "r" };
 
     function parseBinding(s) {
       const mods = [...s.matchAll(/<([^>]+)>/g)].map((m) => m[1].toLowerCase());
@@ -61,16 +68,27 @@
     }
 
     invoke("get_config")
-      .then((cfg) => { hk = parseBinding(cfg.hotkey.binding || "<Alt>r"); })
+      .then((cfg) => {
+        hk = parseBinding(cfg.hotkey.binding || "<Alt>r");
+        hkT = parseBinding(cfg.hotkey.binding_translate || "<Alt><Shift>r");
+      })
       .catch(() => {});
 
-    window.addEventListener("keydown", (e) => {
+    function matches(e, b) {
       const key = e.key === " " ? "space" : e.key.toLowerCase();
-      if (
-        e.altKey === hk.alt && e.ctrlKey === hk.ctrl &&
-        e.shiftKey === hk.shift && e.metaKey === hk.meta &&
-        key === hk.key
-      ) {
+      return (
+        e.altKey === b.alt && e.ctrlKey === b.ctrl &&
+        e.shiftKey === b.shift && e.metaKey === b.meta &&
+        key === b.key
+      );
+    }
+
+    window.addEventListener("keydown", (e) => {
+      // сперва перевод: его комбинация обычно «шире» (с Shift)
+      if (matches(e, hkT)) {
+        e.preventDefault();
+        invoke("trigger_toggle_translate");
+      } else if (matches(e, hk)) {
         e.preventDefault();
         invoke("trigger_toggle");
       }

@@ -208,6 +208,28 @@ button.secondary:hover { border-color: var(--accent); color: var(--text); }
 #record-btn:hover { filter: brightness(1.1); }
 #record-btn:active { transform: scale(0.95); }
 
+/* кнопки записи в ряд; EN — компактная кнопка перевода */
+.record-buttons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#record-translate-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+#record-translate-btn:hover { background: var(--accent); color: white; }
+#record-translate-btn:active { transform: scale(0.95); }
+
 #record-btn.recording {
   background: #ff4d4d;
   animation: pulse 1.2s ease-in-out infinite;
