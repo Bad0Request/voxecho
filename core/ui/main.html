@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="titlebar" data-tauri-drag-region>
+    <span class="title" data-tauri-drag-region>voxecho</span>
+    <div>
+      <button id="settings-btn" title="Настройки">⚙</button>
+      <button id="minimize" title="Свернуть">—</button>
+      <button id="close" title="Скрыть в трей">✕</button>
+    </div>
+  </div>
+
+  <div class="main-layout">
+    <div class="record-panel">
+      <button id="record-btn" title="Начать / остановить запись (Alt+R)">🎙</button>
+      <div id="record-state">Готов · кнопка или Alt+R</div>
+    </div>
+
+    <div class="section-title">
+      <span>История распознаваний</span>
+      <button id="clear-history-btn" title="Удалить всю сохранённую историю">Очистить</button>
+    </div>
+    <div id="list">
+      <div class="empty">Пока пусто — нажмите кнопку записи или Alt+R</div>
+    </div>
+  </div>
+
+  <script>
+    const { invoke } = window.__TAURI__.core;
+    const { listen } = window.__TAURI__.event;
+    const win = window.__TAURI__.window.getCurrentWindow();
+
+    document.getElementById("close").addEventListener("click", () => win.hide());
+    document.getElementById("minimize").addEventListener("click", () => win.minimize());
+    document.getElementById("settings-btn").addEventListener("click", () => invoke("open_settings"));
+
+    // --- запись ---
+    const btn = document.getElementById("record-btn");
+    const stateLabel = document.getElementById("record-state");
+
+    btn.addEventListener("click", () => invoke("trigger_toggle"));
+
+    // Хоткей из конфига работает и внутри окна (когда оно в фокусе).
+    // Глобально по всей системе его прописывает Rust-ядро (GNOME) или композитор.
+    let hk = { alt: true, ctrl: false, shift: false, meta: false, key: "r" };
+
+    function parseBinding(s) {
+      const mods = [...s.matchAll(/<([^>]+)>/g)].map((m) => m[1].toLowerCase());
+      const key = s.replace(/<[^>]+>/g, "").trim().toLowerCase() || "r";
+      return {
+        alt: mods.includes("alt"),
+        ctrl: mods.includes("ctrl") || mods.includes("control") || mods.includes("primary"),
+        shift: mods.includes("shift"),
+        meta: mods.includes("super") || mods.includes("meta"),
+        key,
+      };
+    }
+
+    invoke("get_config")
+      .then((cfg) => { hk = parseBinding(cfg.hotkey.binding || "<Alt>r"); })
+      .catch(() => {});
+
+    window.addEventListener("keydown", (e) => {
+      const key = e.key === " " ? "space" : e.key.toLowerCase();
+      if (
+        e.altKey === hk.alt && e.ctrlKey === hk.ctrl &&
+        e.shiftKey === hk.shift && e.metaKey === hk.meta &&
+        key === hk.key
+      ) {
+        e.preventDefault();
+        invoke("trigger_toggle");
+      }
+    });
+
+    listen("app-state", (e) => {
+      btn.classList.remove("recording", "processing");
+      switch (e.payload) {
+        case "recording":
+          btn.classList.add("recording");
+          stateLabel.textContent = "Запись… нажмите ещё раз, чтобы остановить";
+          break;
+        case "processing":
+          btn.classList.add("processing");
+          stateLabel.textContent = "Распознаю…";
+          break;
+        default:
+          stateLabel.textContent = "Готов · кнопка или Alt+R";
+      }
+    });
+
+    // --- история ---
+    const list = document.getElementById("list");
+
+    document.getElementById("clear-history-btn").addEventListener("click", async () => {
+      if (!confirm("Удалить всю сохранённую историю распознаваний? Это необратимо.")) return;
+      await invoke("clear_history");
+    });
+
+    function render(items) {
+      if (!items.length) {
+        list.innerHTML = '<div class="empty">Пока пусто — нажмите кнопку записи или Alt+R</div>';
+        return;
+      }
+      list.innerHTML = "";
+      for (const item of items) {
+        const div = document.createElement("div");
+        div.className = "item";
+
+        const ts = document.createElement("div");
+        ts.className = "ts";
+        ts.textContent = item.timestamp;
+
+        const txt = document.createElement("div");
+        txt.className = "txt";
+        txt.textContent = item.text; // textContent — безопасно от инъекций
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        const copy = document.createElement("button");
+        copy.textContent = "Скопировать";
+        copy.addEventListener("click", async () => {
+          await invoke("copy_text", { text: item.text });
+          copy.textContent = "✅ Скопировано";
+          setTimeout(() => (copy.textContent = "Скопировать"), 1500);
+        });
+        actions.appendChild(copy);
+
+        div.append(ts, txt, actions);
+        list.appendChild(div);
+      }
+    }
+
+    async function refresh() {
+      render(await invoke("get_history"));
+    }
+
+    listen("history-updated", refresh);
+    refresh();
+  </script>
+</body>
+</html>

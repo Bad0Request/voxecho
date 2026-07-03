@@ -1,0 +1,25 @@
+[package]
+name = "voxecho-core"
+version = "0.1.0"
+edition = "2021"
+description = "Локальный голосовой ввод (аналог Wispr Flow): фоновое Tauri-приложение"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+cpal = "0.15"          # захват аудио с микрофона
+webrtc-vad = "0.4"     # VAD (libfvad) — детекция голоса/тишины
+toml = "0.8"
+dirs = "5"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+
+[[bin]]
+name = "voxecho-core"
+path = "src/main.rs"

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="titlebar" data-tauri-drag-region>
+    <span class="title" data-tauri-drag-region>voxecho — настройки</span>
+    <button id="close" title="Скрыть">✕</button>
+  </div>
+
+  <div class="content">
+    <label for="model">Модель Whisper</label>
+    <select id="model">
+      <option value="tiny">tiny — самая быстрая, черновое качество</option>
+      <option value="base">base</option>
+      <option value="small">small — баланс (рекомендуется)</option>
+      <option value="medium">medium</option>
+      <option value="large-v3">large-v3 — максимум качества</option>
+    </select>
+    <div class="hint">Смена модели перезапустит распознаватель (модель докачается при первом запуске)</div>
+
+    <label for="language">Язык распознавания</label>
+    <select id="language">
+      <option value="auto">авто-определение</option>
+      <option value="ru">русский</option>
+      <option value="en">английский</option>
+    </select>
+
+    <label for="device">Устройство</label>
+    <select id="device">
+      <option value="auto">auto</option>
+      <option value="cpu">CPU</option>
+      <option value="cuda">CUDA (GPU)</option>
+    </select>
+
+    <label for="hotkey-mode">Режим активации</label>
+    <select id="hotkey-mode">
+      <option value="toggle">Toggle — нажал / нажал ещё раз (или тишина 1.5с)</option>
+      <option value="push_to_talk">Push-to-talk — запись, пока хоткей зажат</option>
+    </select>
+    <div class="hint">Push-to-talk требует биндов на press/release: voxctl push-start / push-stop (см. README)</div>
+
+    <label for="binding">Глобальный хоткей</label>
+    <input type="text" id="binding" placeholder="<Alt>r">
+    <div class="hint">Формат: &lt;Alt&gt;r, &lt;Super&gt;&lt;Shift&gt;v, &lt;Ctrl&gt;&lt;Alt&gt;space… В GNOME применяется автоматически при сохранении; в Hyprland/Sway биндится в конфиге композитора (README §6)</div>
+    <button class="secondary" id="apply-hotkey">Применить хоткей сейчас</button>
+    <div class="hint" id="hotkey-note"></div>
+
+    <label for="injection-mode">Режим вставки текста</label>
+    <select id="injection-mode">
+      <option value="auto">Авто-вставка (буфер обмена + ydotool Ctrl+V)</option>
+      <option value="clipboard_only">Только буфер обмена</option>
+    </select>
+
+    <label for="accent">Цвет акцента</label>
+    <input type="text" id="accent" placeholder="#7C5CFF">
+
+    <label>Сокеты (только просмотр)</label>
+    <div class="mono" id="sockets">…</div>
+
+    <button class="primary" id="save">Сохранить</button>
+    <div id="save-note"></div>
+  </div>
+
+  <script>
+    const { invoke } = window.__TAURI__.core;
+    const win = window.__TAURI__.window.getCurrentWindow();
+    document.getElementById("close").addEventListener("click", () => win.hide());
+
+    const els = {
+      model: document.getElementById("model"),
+      language: document.getElementById("language"),
+      device: document.getElementById("device"),
+      hotkey: document.getElementById("hotkey-mode"),
+      binding: document.getElementById("binding"),
+      injection: document.getElementById("injection-mode"),
+      accent: document.getElementById("accent"),
+    };
+
+    async function load() {
+      const cfg = await invoke("get_config");
+      els.model.value = cfg.stt.model;
+      els.language.value = cfg.stt.language;
+      els.device.value = cfg.stt.device;
+      els.hotkey.value = cfg.hotkey.mode;
+      els.binding.value = cfg.hotkey.binding;
+      els.injection.value = cfg.injection.mode;
+      els.accent.value = cfg.ui.accent_color;
+      const socks = await invoke("get_socket_paths");
+      document.getElementById("sockets").textContent =
+        `команды: ${socks.command}\nSTT: ${socks.stt}`;
+    }
+
+    document.getElementById("save").addEventListener("click", async () => {
+      const note = document.getElementById("save-note");
+      try {
+        await invoke("set_config", {
+          newConfig: {
+            stt: {
+              model: els.model.value,
+              device: els.device.value,
+              language: els.language.value,
+            },
+            hotkey: {
+              mode: els.hotkey.value,
+              binding: els.binding.value.trim() || "<Alt>r",
+            },
+            injection: { mode: els.injection.value },
+            ui: { accent_color: els.accent.value || "#7C5CFF" },
+          },
+        });
+        note.textContent = "✅ Сохранено";
+      } catch (e) {
+        note.textContent = "❌ " + e;
+      }
+      setTimeout(() => (note.textContent = ""), 3000);
+    });
+
+    document.getElementById("apply-hotkey").addEventListener("click", async () => {
+      const note = document.getElementById("hotkey-note");
+      try {
+        // сначала сохраняем текущее значение поля, затем применяем
+        document.getElementById("save").click();
+        await new Promise((r) => setTimeout(r, 200));
+        note.textContent = "✅ " + (await invoke("apply_hotkey"));
+      } catch (e) {
+        note.textContent = "❌ " + e;
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

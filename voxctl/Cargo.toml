@@ -1,0 +1,11 @@
+[package]
+name = "voxctl"
+version = "0.1.0"
+edition = "2021"
+description = "Тонкий CLI-клиент voxecho: биндится на хоткей композитора"
+
+# Без зависимостей — только std: клиент должен запускаться мгновенно.
+
+[[bin]]
+name = "voxctl"
+path = "src/main.rs"

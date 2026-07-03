@@ -1,0 +1,9 @@
+# Cargo workspace: ядро (Tauri-приложение) + тонкий CLI-клиент для хоткеев
+[workspace]
+resolver = "2"
+members = ["core/src-tauri", "voxctl"]
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1

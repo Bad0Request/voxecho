@@ -1,0 +1,241 @@
+/* Общий тёмный стиль окон settings/history (без рамки ОС — свой тайтлбар) */
+:root {
+  --accent: #7C5CFF;
+  --bg: #0a0a0d;
+  --panel: #131318;
+  --border: #2b2b33;
+  --text: #f5f5fa;
+  --muted: #a8a8b6;
+  color-scheme: dark; /* нативные виджеты (выпадающие списки) — в тёмной теме */
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "Segoe UI", "Inter", sans-serif;
+  font-size: 14px;
+}
+
+/* --- кастомный тайтлбар (окна без decorations) --- */
+.titlebar {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.titlebar .title { font-weight: 600; font-size: 13px; color: var(--muted); }
+
+.titlebar button {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+.titlebar button:hover { background: #33333d; color: var(--text); }
+
+/* шестерёнка настроек — заметно крупнее остальных кнопок тайтлбара */
+#settings-btn {
+  width: 34px;
+  height: 34px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.content {
+  padding: 16px;
+  height: calc(100% - 40px);
+  overflow-y: auto;
+}
+
+/* --- формы --- */
+label { display: block; margin: 14px 0 5px; color: var(--muted); font-size: 12px; }
+
+select, input[type="text"] {
+  width: 100%;
+  padding: 8px 10px;
+  background-color: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+}
+
+/* Нативная отрисовка select в webkitgtk рисует текст цветами системной темы
+   (тёмное на тёмном) — отключаем её и рисуем сами, стрелка через SVG. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23a8a8b6' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+select option {
+  background-color: var(--panel);
+  color: var(--text);
+}
+
+select:focus, input[type="text"]:focus { border-color: var(--accent); }
+
+.hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.mono {
+  font-family: monospace;
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+button.primary {
+  margin-top: 20px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.primary:hover { filter: brightness(1.1); }
+
+#save-note { margin-top: 10px; text-align: center; font-size: 12px; color: var(--muted); }
+
+button.secondary {
+  margin-top: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+button.secondary:hover { border-color: var(--accent); color: var(--text); }
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.section-title button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+.section-title button:hover { border-color: #e5484d; color: #e5484d; }
+
+/* --- история --- */
+.item {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.item .ts { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.item .txt { white-space: pre-wrap; word-break: break-word; line-height: 1.4; }
+.item .actions { margin-top: 8px; text-align: right; }
+
+.item button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.item button:hover { border-color: var(--accent); color: var(--text); }
+
+.empty { color: var(--muted); text-align: center; margin-top: 40px; }
+
+/* --- главное окно: панель записи --- */
+.record-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 16px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+#record-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, transform 0.1s;
+}
+#record-btn:hover { filter: brightness(1.1); }
+#record-btn:active { transform: scale(0.95); }
+
+#record-btn.recording {
+  background: #ff4d4d;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+#record-btn.processing {
+  background: var(--border);
+  cursor: wait;
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.45); }
+  50% { box-shadow: 0 0 0 14px rgba(255, 77, 77, 0); }
+}
+
+#record-state { font-size: 13px; color: var(--muted); }
+
+.section-title {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 14px 16px 8px;
+}
+
+#list { padding: 0 16px 16px; overflow-y: auto; flex: 1; }
+
+.main-layout {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 40px);
+}

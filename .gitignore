@@ -1,0 +1,16 @@
+# Rust / Cargo
+/target
+**/target
+
+# Tauri: схемы генерируются при сборке, коммитить не нужно
+/core/src-tauri/gen/schemas
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# редакторы/ОС
+.DS_Store
+*.swp

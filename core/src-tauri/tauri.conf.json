@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "voxecho",
+  "version": "0.1.0",
+  "identifier": "dev.voxecho.app",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "overlay",
+        "title": "voxecho overlay",
+        "url": "overlay.html",
+        "width": 280,
+        "height": 56,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "shadow": false
+      },
+      {
+        "label": "settings",
+        "title": "voxecho — настройки",
+        "url": "settings.html",
+        "width": 460,
+        "height": 620,
+        "resizable": false,
+        "decorations": false,
+        "transparent": false,
+        "skipTaskbar": false,
+        "visible": false
+      },
+      {
+        "label": "main",
+        "title": "voxecho",
+        "url": "main.html",
+        "width": 520,
+        "height": 680,
+        "minWidth": 380,
+        "minHeight": 420,
+        "resizable": true,
+        "decorations": false,
+        "transparent": false,
+        "skipTaskbar": false,
+        "visible": true,
+        "center": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.png"]
+  }
+}
